@@ -1,0 +1,11 @@
+{
+  "name": "BeamDrop Offline P2P Share",
+  "short_name": "BeamDrop",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05070d",
+  "theme_color": "#05070d",
+  "description": "Offline peer-to-peer file sharing.",
+  "icons": []
+}

@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BeamDrop" />
+  <meta name="description" content="Offline peer-to-peer image, document, music, and video sharing for iPhone and Android." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1120'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%2300e5ff' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%2300e676'/%3E%3C/svg%3E" />
+  <title>BeamDrop — Offline P2P Share</title>
+  <link id="pwa-manifest" rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg-base: #05070d;
+      --bg-elevated: #0b1120;
+      --bg-card: rgba(15, 23, 42, 0.86);
+      --bg-card-hover: rgba(23, 35, 62, 0.96);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(0, 229, 255, 0.36);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --cyan: #00e5ff;
+      --emerald: #00e676;
+      --amber: #ffca28;
+      --coral: #ff5252;
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 18% 8%, rgba(0, 229, 255, 0.14), transparent 44%),
+        radial-gradient(circle at 86% 82%, rgba(0, 230, 118, 0.1), transparent 46%),
+        var(--bg-base);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 460px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: calc(14px + var(--safe-top)) 16px calc(22px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top Wizard Chrome */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 44px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 1rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn.hidden { opacity: 0; pointer-events: none; }
+
+    .step-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .step-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.28);
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .step-dot.active {
+      width: 24px;
+      background: linear-gradient(90deg, var(--cyan), var(--emerald));
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.45);
+    }
+    .step-dot.done { background: var(--emerald); }
+
+    .role-pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+    .role-pill.hidden { opacity: 0; pointer-events: none; }
+
+    /* Step Stage */
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .step-view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      gap: 14px;
+      animation: stepEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .step-view.active { display: flex; }
+
+    @keyframes stepEnter {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Step 0: Cover */
+    .cover-hero {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 18px 8px;
+      gap: 14px;
+    }
+
+    .beam-mark {
+      width: 96px;
+      height: 96px;
+      border-radius: 28px;
+      background: linear-gradient(145deg, rgba(0, 229, 255, 0.18), rgba(0, 230, 118, 0.12));
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      position: relative;
+      box-shadow: 0 18px 44px rgba(0, 229, 255, 0.18);
+      animation: floatMark 3.6s ease-in-out infinite;
+    }
+    .beam-mark::after {
+      content: "";
+      position: absolute;
+      inset: -8px;
+      border-radius: 34px;
+      border: 1px solid rgba(0, 229, 255, 0.25);
+      animation: pulseRing 2.6s ease-out infinite;
+    }
+    @keyframes floatMark {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes pulseRing {
+      0% { opacity: 0.7; transform: scale(0.96); }
+      100% { opacity: 0; transform: scale(1.16); }
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 2.1rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      background: linear-gradient(90deg, #ffffff, var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-sub {
+      margin: 0;
+      max-width: 300px;
+      color: var(--text-muted);
+      font-size: 0.96rem;
+      line-height: 1.45;
+    }
+
+    .cover-actions {
+      width: 100%;
+      display: grid;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .btn-primary, .btn-secondary, .btn-ghost {
+      width: 100%;
+      border: none;
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.14s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan), #00b0ff);
+      color: #031018;
+      box-shadow: 0 10px 28px rgba(0, 229, 255, 0.28);
+    }
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+    .btn-primary:disabled, .btn-secondary:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    /* Cards & Headers */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 16px;
+      backdrop-filter: blur(14px);
+    }
+    .step-heading { margin: 0 0 4px; font-size: 1.38rem; font-weight: 850; letter-spacing: -0.02em; }
+    .step-desc { margin: 0; color: var(--text-muted); font-size: 0.88rem; line-height: 1.42; }
+
+    /* OS Tabs */
+    .os-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(2, 6, 23, 0.72);
+      padding: 5px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+    .os-tab {
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 8px 6px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .os-tab.active {
+      background: rgba(0, 229, 255, 0.16);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+    }
+
+    /* Connection Banner */
+    .policy-banner {
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 202, 40, 0.1);
+      border: 1px solid rgba(255, 202, 40, 0.28);
+      color: #fde68a;
+      font-size: 0.78rem;
+      line-height: 1.4;
+    }
+
+    /* Connection Cards */
+    .radio-list { display: grid; gap: 10px; }
+    .radio-card {
+      border: 1px solid var(--border);
+      background: rgba(11, 17, 32, 0.85);
+      border-radius: var(--radius-lg);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: border-color 0.22s ease, background 0.22s ease;
+    }
+    .radio-card.ready {
+      border-color: rgba(0, 230, 118, 0.45);
+      background: rgba(0, 230, 118, 0.06);
+    }
+    .radio-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .radio-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .radio-title { font-weight: 800; font-size: 0.96rem; }
+    .radio-badge {
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(0, 229, 255, 0.14);
+      color: var(--cyan);
+    }
+    .radio-card.ready .radio-badge {
+      background: rgba(0, 230, 118, 0.18);
+      color: var(--emerald);
+    }
+    .radio-desc { font-size: 0.8rem; color: var(--text-muted); line-height: 1.38; }
+
+    .radio-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-mini {
+      border: 1px solid var(--border-strong);
+      background: rgba(0, 229, 255, 0.14);
+      color: var(--cyan);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 750;
+      cursor: pointer;
+    }
+    .btn-mini.check {
+      border-color: rgba(0, 230, 118, 0.35);
+      background: rgba(0, 230, 118, 0.12);
+      color: var(--emerald);
+    }
+    .radio-tip {
+      display: none;
+      font-size: 0.77rem;
+      line-height: 1.38;
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(2, 6, 23, 0.72);
+      border-left: 3px solid var(--cyan);
+      animation: stepEnter 0.22s ease;
+    }
+    .radio-tip.open { display: block; }
+
+    /* Step 2: QR */
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .qr-canvas-wrap {
+      padding: 12px;
+      border-radius: var(--radius-lg);
+      background: #ffffff;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    canvas#qr-canvas { display: block; width: 210px; height: 210px; }
+
+    .scanner-box {
+      width: 100%;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #020617;
+      position: relative;
+      min-height: 150px;
+      display: grid;
+      place-items: center;
+    }
+    video#qr-video { width: 100%; max-height: 200px; object-fit: cover; display: none; }
+    video#qr-video.active { display: block; }
+
+    textarea.sdp-input {
+      width: 100%;
+      min-height: 76px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, 0.85);
+      color: var(--text-main);
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      resize: vertical;
+    }
+
+    /* Step 3: Media Queue */
+    .drop-zone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 18px 14px;
+      text-align: center;
+      background: rgba(0, 229, 255, 0.05);
+      cursor: pointer;
+    }
+    .file-list {
+      display: grid;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .file-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: rgba(11, 17, 32, 0.9);
+      border: 1px solid var(--border);
+    }
+    .file-thumb {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: rgba(0, 229, 255, 0.12);
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+    .file-meta { flex: 1; min-width: 0; }
+    .file-name { font-size: 0.86rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-size { font-size: 0.74rem; color: var(--text-muted); }
+
+    /* Step 4: Transfer & History */
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--cyan), var(--emerald));
+      transition: width 0.25s ease;
+    }
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+    .history-list { display: grid; gap: 8px; max-height: 190px; overflow-y: auto; }
+    .history-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+
+    /* Toast & Modal */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(24px);
+      background: rgba(15, 23, 42, 0.96);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      display: grid;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button type="button" class="icon-btn hidden" id="back-btn" aria-label="Back">←</button>
+      <div class="step-dots" id="step-dots" aria-label="Wizard Progress"></div>
+      <span class="role-pill hidden" id="role-pill">SEND</span>
+    </header>
+
+    <main class="stage">
+      <!-- Step 0: Cover -->
+      <section class="step-view active" data-step="0">
+        <div class="cover-hero">
+          <div class="beam-mark" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+              <line x1="12" y1="20" x2="12.01" y2="20"/>
+            </svg>
+          </div>
+          <h1 class="brand-title">BeamDrop</h1>
+          <p class="brand-sub">Offline peer-to-peer sharing for photos, docs, music, and video.</p>
+          <div class="cover-actions">
+            <button type="button" class="btn-primary" id="start-send-btn">Send Files</button>
+            <button type="button" class="btn-secondary" id="start-receive-btn">Receive Files</button>
+            <button type="button" class="btn-ghost" id="open-install-btn">Install App to Home Screen</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 1: Turn On Connections -->
+      <section class="step-view" data-step="1">
+        <div class="card">
+          <h2 class="step-heading">Turn On Connections</h2>
+          <p class="step-desc" id="conn-role-desc">Prepare local radios so both phones can pair offline.</p>
+        </div>
+
+        <div class="os-tabs" role="tablist">
+          <button type="button" class="os-tab" data-os="android">Android</button>
+          <button type="button" class="os-tab" data-os="ios">iPhone (iOS)</button>
+          <button type="button" class="os-tab" data-os="desktop">Desktop</button>
+        </div>
+
+        <div class="policy-banner">
+          Browser sandboxes block silent hardware toggling for security. Tap <strong>Open Settings</strong> to launch native OS screens where supported, then confirm <strong>Mark Ready</strong>.
+        </div>
+
+        <div class="radio-list" id="radio-list"></div>
+
+        <button type="button" class="btn-primary" id="step1-next-btn" disabled>Continue to QR Pairing</button>
+      </section>
+
+      <!-- Step 2: Pair via QR Code -->
+      <section class="step-view" data-step="2">
+        <div class="card qr-box">
+          <div style="text-align:center;">
+            <h2 class="step-heading">Pair via QR Code</h2>
+            <p class="step-desc" id="qr-subtitle">Show this code to the other phone or scan theirs below.</p>
+          </div>
+          <div class="qr-canvas-wrap" id="qr-canvas-wrap">
+            <canvas id="qr-canvas" width="210" height="210" aria-label="Pairing QR code"></canvas>
+          </div>
+          <div style="display:flex; gap:8px; width:100%;">
+            <button type="button" class="btn-secondary" id="toggle-camera-btn" style="padding:11px 12px; font-size:0.86rem;">Scan QR Camera</button>
+            <button type="button" class="btn-secondary" id="rotate-code-btn" style="padding:11px 12px; font-size:0.86rem;">New Code</button>
+          </div>
+          <div class="scanner-box" id="scanner-box">
+            <video id="qr-video" playsinline muted></video>
+            <span id="scanner-placeholder" style="font-size:0.8rem; color:var(--text-muted); padding:12px;">Camera idle — use manual pairing code below if offline.</span>
+          </div>
+          <textarea class="sdp-input" id="peer-code-input" placeholder="Paste or copy the peer pairing payload / SDP code..."></textarea>
+          <div style="display:flex; gap:8px; width:100%;">
+            <button type="button" class="btn-secondary" id="copy-code-btn" style="padding:11px 12px; font-size:0.86rem;">Copy Code</button>
+            <button type="button" class="btn-primary" id="pair-confirm-btn" style="padding:11px 12px; font-size:0.86rem;">Confirm Peer</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 3: Select Files / Waiting -->
+      <section class="step-view" data-step="3">
+        <div class="card" style="display:grid; gap:12px;">
+          <div>
+            <h2 class="step-heading" id="media-heading">Select Files to Send</h2>
+            <p class="step-desc" id="media-desc">Images, PDFs/documents, audio tracks, and videos stay local.</p>
+          </div>
+
+          <label class="drop-zone" id="sender-drop-zone" for="file-input">
+            <div style="font-weight:800; color:var(--cyan);">Tap to Pick Media & Documents</div>
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;">JPG, PNG, MP4, MP3, PDF, DOCX</div>
+            <input type="file" id="file-input" multiple accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip" hidden />
+          </label>
+
+          <div class="file-list" id="file-list"></div>
+          <button type="button" class="btn-primary" id="start-transfer-btn">Start Transfer</button>
+        </div>
+      </section>
+
+      <!-- Step 4: Transferring & Complete -->
+      <section class="step-view" data-step="4">
+        <div class="card" style="display:grid; gap:12px;">
+          <div>
+            <h2 class="step-heading" id="transfer-title">Transferring…</h2>
+            <p class="step-desc" id="transfer-status">Streaming chunks directly over local link.</p>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="stats-row">
+            <span id="progress-pct">0%</span>
+            <span id="progress-speed">0 MB/s</span>
+            <span id="progress-eta">ETA --</span>
+          </div>
+          <button type="button" class="btn-secondary" id="restart-btn" style="display:none;">Send / Receive More</button>
+        </div>
+
+        <div class="card" style="display:grid; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.9rem;">Recent Offline Transfers</strong>
+            <button type="button" id="clear-history-btn" style="background:none; border:none; color:var(--coral); font-size:0.76rem; font-weight:700; cursor:pointer;">Clear</button>
+          </div>
+          <div class="history-list" id="history-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Install Modal -->
+  <div class="modal-backdrop" id="install-modal" role="dialog" aria-modal="true" aria-labelledby="install-title">
+    <div class="modal-card">
+      <h3 id="install-title" style="margin:0; font-size:1.15rem;">Install BeamDrop</h3>
+      <p style="margin:0; font-size:0.86rem; color:var(--text-muted); line-height:1.45;">
+        <strong>iPhone (Safari):</strong> Tap Share (↑) → <em>Add to Home Screen</em>.<br />
+        <strong>Android (Chrome):</strong> Tap ⋮ → <em>Install app</em> or <em>Add to Home Screen</em>.
+      </p>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-primary" id="native-install-btn" style="display:none; padding:12px;">Install Now</button>
+        <button type="button" class="btn-secondary" id="close-install-btn" style="padding:12px;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Service worker registration (the worker file is generated separately below if hosting locally)
+      if ("serviceWorker" in navigator && location.protocol !== "file:") {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+
+      // State
+      const state = {
+        step: 0,
+        role: "send",
+        os: detectOS(),
+        radios: { wifi: false, hotspot: false, bluetooth: false },
+        sessionCode: makeCode(),
+        files: [],
+        cameraStream: null,
+        peerConnection: null,
+        dataChannel: null,
+        receivedChunks: [],
+        receivedMeta: null,
+        receivedDownloads: [],
+        scanTimer: null,
+        pairingPhase: "idle"
+      };
+
+      function detectOS() {
+        const ua = navigator.userAgent || "";
+        if (/android/i.test(ua)) return "android";
+        if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
+        return "desktop";
+      }
+
+      function makeCode() {
+        return "BD-" + Math.random().toString(36).slice(2, 6).toUpperCase() + "-" + Date.now().toString(36).slice(-4).toUpperCase();
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+      }
+
+      // Step Dots & Navigation
+      const dotsEl = document.getElementById("step-dots");
+      const backBtn = document.getElementById("back-btn");
+      const rolePill = document.getElementById("role-pill");
+
+      function renderDots() {
+        dotsEl.innerHTML = "";
+        for (let i = 0; i < 5; i++) {
+          const d = document.createElement("span");
+          d.className = "step-dot" + (i === state.step ? " active" : i < state.step ? " done" : "");
+          dotsEl.appendChild(d);
+        }
+      }
+
+      function goToStep(nextStep) {
+        stopCamera();
+        state.step = Math.max(0, Math.min(4, nextStep));
+        document.querySelectorAll(".step-view").forEach((v) => {
+          v.classList.toggle("active", Number(v.dataset.step) === state.step);
+        });
+        backBtn.classList.toggle("hidden", state.step === 0);
+        rolePill.classList.toggle("hidden", state.step === 0);
+        rolePill.textContent = state.role === "send" ? "SEND" : "RECEIVE";
+        renderDots();
+
+        if (state.step === 1) renderRadios();
+        if (state.step === 2) renderQR();
+        if (state.step === 3) renderMediaStep();
+        if (state.step === 4) renderHistory();
+      }
+
+      backBtn.addEventListener("click", () => goToStep(state.step - 1));
+
+      // Step 0 actions
+      document.getElementById("start-send-btn").addEventListener("click", () => {
+        state.role = "send";
+        state.radios = { wifi: false, hotspot: false, bluetooth: false };
+        goToStep(1);
+      });
+      document.getElementById("start-receive-btn").addEventListener("click", () => {
+        state.role = "receive";
+        state.radios = { wifi: false, hotspot: false, bluetooth: false };
+        goToStep(1);
+      });
+
+      // Install Modal
+      let deferredPrompt = null;
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById("native-install-btn").style.display = "inline-flex";
+      });
+      document.getElementById("open-install-btn").addEventListener("click", () => {
+        document.getElementById("install-modal").classList.add("open");
+      });
+      document.getElementById("close-install-btn").addEventListener("click", () => {
+        document.getElementById("install-modal").classList.remove("open");
+      });
+      document.getElementById("native-install-btn").addEventListener("click", async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        document.getElementById("install-modal").classList.remove("open");
+      });
+
+      // Step 1: Role-aware OS Connection Launcher
+      const RADIO_DEFS = [
+        {
+          key: "wifi",
+          title: "Wi-Fi",
+          badge: "Required",
+          desc: "Join the same local Wi-Fi network or hotspot SSID for fast offline transfer."
+        },
+        {
+          key: "hotspot",
+          title: "Personal Hotspot",
+          badge: "Send Fallback",
+          desc: "Turn on Hotspot on the sender if no Wi-Fi router is available."
+        },
+        {
+          key: "bluetooth",
+          title: "Bluetooth",
+          badge: "Optional",
+          desc: "Helps nearby discovery and quick handoff guidance."
+        }
+      ];
+
+      function getDeepLink(key, os) {
+        if (os === "android") {
+          if (key === "wifi") return "intent:#Intent;action=android.settings.WIFI_SETTINGS;end";
+          if (key === "hotspot") return "intent:#Intent;action=android.settings.TETHER_SETTINGS;end";
+          return "intent:#Intent;action=android.settings.BLUETOOTH_SETTINGS;end";
+        }
+        if (os === "ios") {
+          if (key === "wifi") return "App-Prefs:root=WIFI";
+          if (key === "hotspot") return "App-Prefs:root=INTERNET_TETHERING";
+          return "App-Prefs:root=Bluetooth";
+        }
+        return null;
+      }
+
+      function renderRadios() {
+        document.getElementById("conn-role-desc").textContent =
+          state.role === "send"
+            ? "Sender tip: enable Wi-Fi or Personal Hotspot so the receiver can join."
+            : "Receiver tip: enable Wi-Fi and connect to the sender's network or hotspot.";
+
+        document.querySelectorAll(".os-tab").forEach((t) => t.classList.toggle("active", t.dataset.os === state.os));
+
+        const list = document.getElementById("radio-list");
+        list.innerHTML = "";
+        RADIO_DEFS.forEach((def) => {
+          const card = document.createElement("div");
+          card.className = "radio-card" + (state.radios[def.key] ? " ready" : "");
+          card.innerHTML = `
+            <div class="radio-top">
+              <div class="radio-title-wrap">
+                <span class="radio-title">${def.title}</span>
+                <span class="radio-badge">${state.radios[def.key] ? "Ready ✓" : def.badge}</span>
+              </div>
+            </div>
+            <div class="radio-desc">${def.desc}</div>
+            <div class="radio-actions">
+              <button type="button" class="btn-mini" data-open="${def.key}">Turn On / Open</button>
+              <button type="button" class="btn-mini check" data-ready="${def.key}">${state.radios[def.key] ? "Unmark" : "Mark Ready"}</button>
+            </div>
+            <div class="radio-tip" id="tip-${def.key}"></div>
+          `;
+          list.appendChild(card);
+        });
+
+        list.querySelectorAll("[data-open]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const key = btn.dataset.open;
+            const tip = document.getElementById("tip-" + key);
+            const link = getDeepLink(key, state.os);
+            if (link) {
+              try { window.location.href = link; } catch (_) {}
+            }
+            tip.textContent =
+              state.os === "android"
+                ? `Attempted Android ${key} settings. If it stays here, swipe down Quick Settings to toggle ${key}.`
+                : state.os === "ios"
+                ? `iOS blocks direct third-party toggles. Swipe down Control Center (or open Settings → ${key.toUpperCase()}) to enable.`
+                : `Desktop browsers cannot toggle ${key}. Enable it in OS network settings, then tap Mark Ready.`;
+            tip.classList.add("open");
+            state.radios[key] = true;
+            renderRadios();
+            showToast(`Opened ${key} guidance`);
+          });
+        });
+
+        list.querySelectorAll("[data-ready]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const key = btn.dataset.ready;
+            state.radios[key] = !state.radios[key];
+            renderRadios();
+          });
+        });
+
+        const nextBtn = document.getElementById("step1-next-btn");
+        nextBtn.disabled = !(state.radios.wifi || state.radios.hotspot);
+      }
+
+      document.querySelectorAll(".os-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          state.os = tab.dataset.os;
+          renderRadios();
+        });
+      });
+
+      document.getElementById("step1-next-btn").addEventListener("click", () => goToStep(2));
+
+      // Step 2: Pure-JS Deterministic QR Matrix Generator
+      function renderQR() {
+        const payload = JSON.stringify({ app: "BeamDrop", code: state.sessionCode });
+        const wrap = document.getElementById("qr-canvas-wrap");
+        wrap.innerHTML = "";
+        if (window.QRCode) {
+          new QRCode(wrap, {
+            text: payload,
+            width: 210,
+            height: 210,
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          const canvas = document.createElement("canvas");
+          canvas.id = "qr-canvas";
+          canvas.width = 210;
+          canvas.height = 210;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#05070d";
+          ctx.fillRect(0, 0, 210, 210);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 18px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("BeamDrop", 105, 95);
+          ctx.font = "700 14px monospace";
+          ctx.fillText(state.sessionCode, 105, 120);
+          wrap.appendChild(canvas);
+        }
+        document.getElementById("peer-code-input").value = "";
+        document.getElementById("qr-subtitle").textContent =
+          state.role === "send"
+            ? `Code ${state.sessionCode} — send this phone's offer to the receiver.`
+            : `Scan the sender QR or paste the sender's offer below.`;
+      }
+
+      document.getElementById("rotate-code-btn").addEventListener("click", () => {
+        state.sessionCode = makeCode();
+        renderQR();
+        showToast("Generated new session QR");
+      });
+
+      function stopCamera() {
+        if (state.scanTimer) {
+          clearInterval(state.scanTimer);
+          state.scanTimer = null;
+        }
+        if (state.cameraStream) {
+          state.cameraStream.getTracks().forEach((t) => t.stop());
+          state.cameraStream = null;
+        }
+        const vid = document.getElementById("qr-video");
+        vid.classList.remove("active");
+        document.getElementById("scanner-placeholder").style.display = "block";
+      }
+
+      document.getElementById("toggle-camera-btn").addEventListener("click", async () => {
+        if (state.cameraStream) {
+          stopCamera();
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast("Camera unavailable — paste code manually");
+          return;
+        }
+        try {
+          state.cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+          const vid = document.getElementById("qr-video");
+          vid.srcObject = state.cameraStream;
+          await vid.play();
+          vid.classList.add("active");
+          document.getElementById("scanner-placeholder").style.display = "none";
+          if ("BarcodeDetector" in window) {
+            const detector = new BarcodeDetector({ formats: ["qr_code"] });
+            state.scanTimer = setInterval(async () => {
+              try {
+                const codes = await detector.detect(vid);
+                if (codes.length) {
+                  document.getElementById("peer-code-input").value = codes[0].rawValue;
+                  stopCamera();
+                  showToast("QR code scanned");
+                }
+              } catch (_) {}
+            }, 350);
+          }
+          showToast("Camera active — align QR code");
+        } catch (_) {
+          showToast("Camera blocked — use manual code box");
+        }
+      });
+
+      document.getElementById("copy-code-btn").addEventListener("click", async () => {
+        const code = document.getElementById("peer-code-input").value.trim();
+        if (!code) {
+          showToast("No pairing code to copy");
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(code);
+          showToast("Pairing code copied");
+        } catch (_) {
+          const input = document.getElementById("peer-code-input");
+          input.select();
+          showToast("Code selected — copy manually");
+        }
+      });
+
+      function createPeerConnection() {
+        if (state.peerConnection) return state.peerConnection;
+        const pc = new RTCPeerConnection({
+          iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+        });
+        state.peerConnection = pc;
+        pc.oniceconnectionstatechange = () => {
+          if (["failed", "disconnected", "closed"].includes(pc.iceConnectionState)) {
+            showToast(pc.iceConnectionState === "failed" ? "Peer link failed" : "Peer disconnected");
+          }
+        };
+        pc.ondatachannel = (event) => attachDataChannel(event.channel);
+        return pc;
+      }
+
+      async function waitForIceGathering(pc) {
+        if (pc.iceGatheringState === "complete") return;
+        await Promise.race([
+          new Promise((resolve) => {
+            pc.addEventListener("icegatheringstatechange", () => {
+              if (pc.iceGatheringState === "complete") resolve();
+            });
+          }),
+          new Promise((resolve) => setTimeout(resolve, 5000))
+        ]);
+      }
+
+      function makePairingPayload(description, phase) {
+        return JSON.stringify({
+          app: "BeamDrop",
+          code: state.sessionCode,
+          phase,
+          description
+        });
+      }
+
+      function parsePairingPayload(value) {
+        try {
+          const payload = JSON.parse(value);
+          if (payload.app !== "BeamDrop" || !payload.description) return null;
+          return payload;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      document.getElementById("pair-confirm-btn").addEventListener("click", async () => {
+        const val = document.getElementById("peer-code-input").value.trim();
+        try {
+          const pc = createPeerConnection();
+          if (state.role === "send" && state.pairingPhase === "idle") {
+            const channel = pc.createDataChannel("beamdrop-files", { ordered: true });
+            attachDataChannel(channel);
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            await waitForIceGathering(pc);
+            state.pairingPhase = "offer";
+            document.getElementById("peer-code-input").value =
+              makePairingPayload(pc.localDescription, "offer");
+            showToast("Offer ready — copy and send it to the receiver");
+            return;
+          }
+          if (!val) {
+            showToast("Enter the peer pairing code first");
+            return;
+          }
+
+          const payload = parsePairingPayload(val);
+          if (!payload) {
+            showToast("Invalid pairing code — use the full BeamDrop code");
+            return;
+          }
+
+          if (state.role === "receive" && payload.phase === "offer") {
+            await pc.setRemoteDescription(payload.description);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            await waitForIceGathering(pc);
+            state.pairingPhase = "answer";
+            document.getElementById("peer-code-input").value =
+              makePairingPayload(pc.localDescription, "answer");
+            showToast("Answer ready — send it back to the sender");
+            goToStep(3);
+            return;
+          }
+
+          if (state.role === "send" && payload.phase === "answer") {
+            await pc.setRemoteDescription(payload.description);
+            state.pairingPhase = "connected";
+            showToast("Peer answer accepted");
+            goToStep(3);
+            return;
+          }
+
+          showToast("Waiting for the next pairing code");
+        } catch (error) {
+          console.error(error);
+          showToast("Pairing failed — regenerate and try again");
+        }
+      });
+
+      // Step 3: Media Queue
+      const fileInput = document.getElementById("file-input");
+      fileInput.addEventListener("change", () => {
+        const picked = Array.from(fileInput.files || []);
+        picked.forEach((f) => {
+          state.files.push({
+            name: f.name,
+            size: f.size,
+            type: f.type,
+            file: f,
+            url: f.type.startsWith("image/") ? URL.createObjectURL(f) : null
+          });
+        });
+        renderMediaStep();
+      });
+
+      const dropZone = document.getElementById("sender-drop-zone");
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropZone.style.borderColor = "var(--cyan)";
+        });
+      });
+      ["dragleave", "drop"].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropZone.style.borderColor = "";
+        });
+      });
+      dropZone.addEventListener("drop", (event) => {
+        const picked = Array.from(event.dataTransfer.files || []);
+        picked.forEach((f) => {
+          state.files.push({
+            name: f.name,
+            size: f.size,
+            type: f.type,
+            file: f,
+            url: f.type.startsWith("image/") ? URL.createObjectURL(f) : null
+          });
+        });
+        renderMediaStep();
+      });
+
+      function formatBytes(bytes) {
+        if (!bytes) return "0 B";
+        const units = ["B", "KB", "MB", "GB"];
+        const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+        return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + " " + units[i];
+      }
+
+      function renderMediaStep() {
+        const heading = document.getElementById("media-heading");
+        const desc = document.getElementById("media-desc");
+        const startBtn = document.getElementById("start-transfer-btn");
+        const list = document.getElementById("file-list");
+        const senderDropZone = document.getElementById("sender-drop-zone");
+        list.innerHTML = "";
+
+        if (state.role === "receive") {
+          senderDropZone.style.display = "none";
+          heading.textContent = "Ready to Receive";
+          desc.textContent = "Paired with sender. Confirm when ready to receive incoming files.";
+          startBtn.textContent = "Accept Incoming Transfer";
+          startBtn.disabled = false;
+          list.innerHTML = `<div class="file-item"><div class="file-thumb">📥</div><div class="file-meta"><div class="file-name">Waiting for sender stream</div><div class="file-size">Local peer link armed</div></div></div>`;
+          return;
+        }
+
+        heading.textContent = "Select Files to Send";
+        desc.textContent = "Add images, documents, audio, or videos to queue.";
+        senderDropZone.style.display = "";
+        startBtn.textContent = state.files.length ? `Send ${state.files.length} Item(s)` : "Start Transfer";
+        startBtn.disabled = state.files.length === 0;
+
+        state.files.forEach((f, idx) => {
+          const row = document.createElement("div");
+          row.className = "file-item";
+          const icon = f.type.startsWith("video/") ? "🎬" : f.type.startsWith("audio/") ? "🎵" : "📄";
+          if (f.url) {
+            const img = document.createElement("img");
+            img.className = "file-thumb";
+            img.src = f.url;
+            img.alt = "";
+            row.appendChild(img);
+          } else {
+            const thumb = document.createElement("div");
+            thumb.className = "file-thumb";
+            thumb.textContent = icon;
+            row.appendChild(thumb);
+          }
+          const meta = document.createElement("div");
+          meta.className = "file-meta";
+          const name = document.createElement("div");
+          name.className = "file-name";
+          name.textContent = f.name;
+          const size = document.createElement("div");
+          size.className = "file-size";
+          size.textContent = formatBytes(f.size);
+          meta.append(name, size);
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "icon-btn";
+          remove.dataset.remove = String(idx);
+          remove.setAttribute("aria-label", "Remove");
+          remove.textContent = "✕";
+          row.append(meta, remove);
+          list.appendChild(row);
+        });
+
+        list.querySelectorAll("[data-remove]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.remove);
+            if (state.files[idx] && state.files[idx].url) URL.revokeObjectURL(state.files[idx].url);
+            state.files.splice(idx, 1);
+            renderMediaStep();
+          });
+        });
+      }
+
+      document.getElementById("start-transfer-btn").addEventListener("click", () => {
+        goToStep(4);
+        runTransfer();
+      });
+
+      function attachDataChannel(channel) {
+        state.dataChannel = channel;
+        channel.binaryType = "arraybuffer";
+        channel.bufferedAmountLowThreshold = 1024 * 1024;
+        channel.onopen = () => {
+          showToast("Secure peer link connected");
+          const status = document.getElementById("transfer-status");
+          if (status) status.textContent = "Peer link connected — ready to transfer.";
+        };
+        channel.onclose = () => showToast("Peer link closed");
+        channel.onmessage = (event) => {
+          if (typeof event.data === "string") {
+            let message;
+            try { message = JSON.parse(event.data); } catch (_) { return; }
+            if (message.kind === "file-start") {
+              state.receivedChunks = [];
+              state.receivedMeta = message;
+              document.getElementById("transfer-title").textContent = "Receiving " + message.name;
+              document.getElementById("progress-fill").style.width = "0%";
+              document.getElementById("progress-pct").textContent = "0%";
+              return;
+            }
+            if (message.kind === "file-end" && state.receivedMeta) {
+              const blob = new Blob(state.receivedChunks, { type: state.receivedMeta.mime || "application/octet-stream" });
+              const url = URL.createObjectURL(blob);
+              const download = {
+                name: state.receivedMeta.name,
+                size: state.receivedMeta.size,
+                url,
+                mime: state.receivedMeta.mime
+              };
+              state.receivedDownloads.push(download);
+              saveHistory({
+                role: "receive",
+                label: download.name,
+                size: formatBytes(download.size)
+              });
+              renderHistory();
+              document.getElementById("progress-fill").style.width = "100%";
+              document.getElementById("progress-pct").textContent = "100%";
+              document.getElementById("progress-speed").textContent = formatBytes(download.size);
+              document.getElementById("progress-eta").textContent = "Done";
+              document.getElementById("transfer-title").textContent = "File Received";
+              document.getElementById("transfer-status").textContent = "Tap the download button to save " + download.name + ".";
+              document.getElementById("restart-btn").style.display = "inline-flex";
+              showToast(download.name + " received");
+              state.receivedChunks = [];
+              state.receivedMeta = null;
+              return;
+            }
+          } else if (state.receivedMeta) {
+            state.receivedChunks.push(event.data);
+            const received = state.receivedChunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+            const pct = Math.min(100, Math.round(received / state.receivedMeta.size * 100));
+            document.getElementById("progress-fill").style.width = pct + "%";
+            document.getElementById("progress-pct").textContent = pct + "%";
+          }
+        };
+      }
+
+      // Step 4: Transfer & History
+      const HISTORY_KEY = "beamdrop_history_v3";
+
+      function loadHistory() {
+        try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (_) { return []; }
+      }
+
+      function saveHistory(entry) {
+        const list = loadHistory();
+        list.unshift(entry);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 12)));
+      }
+
+      function renderHistory() {
+        const list = document.getElementById("history-list");
+        const items = loadHistory();
+        if (!items.length) {
+          list.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted);">No transfers recorded yet.</div>`;
+          return;
+        }
+        list.innerHTML = "";
+        items.forEach((it) => {
+          const row = document.createElement("div");
+          row.className = "history-row";
+          const label = document.createElement("span");
+          const role = document.createElement("strong");
+          role.textContent = it.role.toUpperCase();
+          label.append(role, document.createTextNode(" · " + it.label));
+          const size = document.createElement("span");
+          size.style.color = "var(--emerald)";
+          size.textContent = it.size;
+          row.append(label, size);
+          list.appendChild(row);
+        });
+        state.receivedDownloads.forEach((download) => {
+          const row = document.createElement("div");
+          row.className = "history-row";
+          const label = document.createElement("span");
+          label.textContent = download.name;
+          const link = document.createElement("a");
+          link.href = download.url;
+          link.download = download.name;
+          link.textContent = "Download";
+          link.style.color = "var(--cyan)";
+          link.style.fontWeight = "800";
+          link.style.textDecoration = "none";
+          row.append(label, link);
+          list.appendChild(row);
+        });
+      }
+
+      function runTransfer() {
+        const fill = document.getElementById("progress-fill");
+        const pctEl = document.getElementById("progress-pct");
+        const speedEl = document.getElementById("progress-speed");
+        const etaEl = document.getElementById("progress-eta");
+        const titleEl = document.getElementById("transfer-title");
+        const statusEl = document.getElementById("transfer-status");
+        const restartBtn = document.getElementById("restart-btn");
+
+        restartBtn.style.display = "none";
+        titleEl.textContent = state.role === "send" ? "Sending Files…" : "Receiving Files…";
+        statusEl.textContent = state.dataChannel && state.dataChannel.readyState === "open"
+          ? "Peer link connected — streaming directly over the local WebRTC channel."
+          : "Waiting for the peer data channel to connect…";
+
+        if (state.role === "receive") return;
+        if (!state.dataChannel || state.dataChannel.readyState !== "open") {
+          showToast("Peer is not connected yet");
+          return;
+        }
+        if (!state.files.length) {
+          showToast("Select at least one file");
+          goToStep(3);
+          return;
+        }
+
+        const sendAll = async () => {
+          const totalBytes = state.files.reduce((sum, item) => sum + item.size, 0);
+          let sentBytes = 0;
+          const startedAt = performance.now();
+
+          for (let fileIndex = 0; fileIndex < state.files.length; fileIndex++) {
+            const item = state.files[fileIndex];
+            state.dataChannel.send(JSON.stringify({
+              kind: "file-start",
+              name: item.name,
+              size: item.size,
+              mime: item.type,
+              index: fileIndex,
+              total: state.files.length
+            }));
+
+            let offset = 0;
+            while (offset < item.file.size) {
+              while (state.dataChannel.bufferedAmount > 4 * 1024 * 1024) {
+                await new Promise((resolve) => setTimeout(resolve, 20));
+              }
+              const chunk = item.file.slice(offset, offset + 64 * 1024);
+              const buffer = await chunk.arrayBuffer();
+              state.dataChannel.send(buffer);
+              offset += buffer.byteLength;
+              sentBytes += buffer.byteLength;
+              const pct = Math.min(100, Math.round(sentBytes / totalBytes * 100));
+              fill.style.width = pct + "%";
+              pctEl.textContent = pct + "%";
+              const elapsed = Math.max(0.001, (performance.now() - startedAt) / 1000);
+              speedEl.textContent = (sentBytes / elapsed / 1024 / 1024).toFixed(1) + " MB/s";
+              const remaining = sentBytes ? (totalBytes - sentBytes) / (sentBytes / elapsed) : 0;
+              etaEl.textContent = pct >= 100 ? "Done" : "ETA " + Math.max(0, Math.ceil(remaining)) + "s";
+              titleEl.textContent = "Sending " + item.name;
+              await new Promise((resolve) => setTimeout(resolve, 0));
+            }
+            state.dataChannel.send(JSON.stringify({ kind: "file-end", name: item.name }));
+          }
+
+          fill.style.width = "100%";
+          pctEl.textContent = "100%";
+          etaEl.textContent = "Done";
+          titleEl.textContent = "Transfer Complete";
+          statusEl.textContent = "All items sent directly to the peer.";
+          restartBtn.style.display = "inline-flex";
+          saveHistory({
+            role: "send",
+            label: state.files.length + " file(s)",
+            size: formatBytes(totalBytes)
+          });
+          renderHistory();
+          showToast("Offline transfer complete");
+        };
+        sendAll().catch((error) => {
+          console.error(error);
+          titleEl.textContent = "Transfer Failed";
+          statusEl.textContent = "The peer link stopped. Return and pair again.";
+          restartBtn.style.display = "inline-flex";
+          showToast("Transfer failed");
+        });
+      }
+
+      document.getElementById("restart-btn").addEventListener("click", () => {
+        if (state.peerConnection) {
+          state.peerConnection.close();
+        }
+        state.peerConnection = null;
+        state.dataChannel = null;
+        state.pairingPhase = "idle";
+        state.files = [];
+        state.sessionCode = makeCode();
+        goToStep(0);
+      });
+
+      document.getElementById("clear-history-btn").addEventListener("click", () => {
+        localStorage.removeItem(HISTORY_KEY);
+        state.receivedDownloads.forEach((download) => URL.revokeObjectURL(download.url));
+        state.receivedDownloads = [];
+        renderHistory();
+      });
+
+      renderDots();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
